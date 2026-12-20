@@ -90,3 +90,21 @@ O [CI](https://github.com/Thz081/EleicaoGil/actions/workflows/ci.yml) repete ess
 ```bash
 JWT_SECRET="$(openssl rand -hex 32)" ADMIN_RESET_PIN="$(openssl rand -hex 8)" docker compose config --quiet
 ```
+
+### Testar a eleição no navegador
+
+Na raiz do projeto, com Node.js 22, execute:
+
+```bash
+(cd server && npm ci && npm run build)
+cd web
+npm ci
+npx playwright install --only-shell chromium
+npm run test:e2e
+```
+
+Em Linux sem as bibliotecas do navegador, use `npx playwright install --with-deps --only-shell chromium` na etapa de instalação. Depois de mudar a API, rode o build do servidor novamente antes de repetir o teste.
+
+O teste usa três sessões independentes do Chromium. O administrador cria uma turma com duas chapas. O mesário abre a urna, registra um voto e retoma a sessão após recarregar a página. O aluno só vê o resultado após o encerramento. Por fim, o administrador baixa o PDF geral e o da turma.
+
+A API e o Vite escutam apenas no computador local, em portas temporárias. O teste cria um banco SQLite em memória, credenciais fictícias e uma pasta temporária de uploads. Ao terminar, fecha os serviços e descarta os dados.
