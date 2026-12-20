@@ -10,7 +10,14 @@ export const urnaRouter = Router();
 
 const max = Number(process.env.PIN_RATE_LIMIT_MAX || 5);
 const windowSeconds = Number(process.env.PIN_RATE_LIMIT_WINDOW_SECONDS || 60);
-const cooldownSeconds = Number(process.env.VOTE_COOLDOWN_SECONDS || 10);
+const intervalo = Number(process.env.VOTE_COOLDOWN_SECONDS?.trim() || 10);
+const cooldownSeconds = Number.isSafeInteger(intervalo) && intervalo >= 0 ? intervalo : 10;
+
+function segundosRestantes(ultimoVoto: number | null, agora: number) {
+  if (!ultimoVoto) return 0;
+  const decorrido = Math.max(0, agora - ultimoVoto);
+  return Math.max(0, cooldownSeconds - Math.floor(decorrido / 1000));
+}
 
 function permitirTentativaPin(ip: string, turmaId: number, res: Response) {
   const limit = checkRateLimit(`pin:${ip}:${turmaId}`, max, windowSeconds);
@@ -42,7 +49,9 @@ urnaRouter.post("/iniciar", async (req, res) => {
   }
 
   const token = signUrnaToken({ type: "urna", turmaId });
-  return res.json({ token, turmaId });
+  const { last_vote_at } = db.prepare("SELECT last_vote_at FROM turmas WHERE id = ?")
+    .get(turmaId) as { last_vote_at: number | null };
+  return res.json({ token, turmaId, cooldownSeconds, remainingSeconds: segundosRestantes(last_vote_at, Date.now()) });
 });
 
 function getTurmaIdFromUrnaToken(req: any): number | null {
@@ -72,11 +81,9 @@ urnaRouter.post("/votar", (req, res) => {
   if (turma.status !== "ABERTA") return res.status(409).json({ error: "TURMA_NAO_ABERTA" });
 
   const now = Date.now();
-  const last = turma.last_vote_at ? Number(turma.last_vote_at) : 0;
-  const diff = now - last;
-  if (last && diff < cooldownSeconds * 1000) {
-    const remaining = Math.ceil((cooldownSeconds * 1000 - diff) / 1000);
-    return res.status(429).json({ error: "COOLDOWN", remainingSeconds: remaining });
+  const remainingSeconds = segundosRestantes(turma.last_vote_at, now);
+  if (remainingSeconds > 0) {
+    return res.status(429).json({ error: "COOLDOWN", remainingSeconds, cooldownSeconds });
   }
 
   const { chapaId } = parsed.data;
@@ -89,7 +96,7 @@ urnaRouter.post("/votar", (req, res) => {
   });
   tx();
 
-  return res.json({ ok: true });
+  return res.json({ ok: true, cooldownSeconds });
 });
 
 urnaRouter.post("/encerrar", async (req, res) => {
