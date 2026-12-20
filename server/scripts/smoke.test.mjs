@@ -64,8 +64,10 @@ test("fluxo escolar: abertura, voto, apuração, edição e relatório", async (
     });
     const { token: urna } = await json("/urna/iniciar", 200, { method: "POST", data: controle });
     await json("/urna/votar", 200, { method: "POST", token: urna, data: { chapaId } });
+    await json("/urna/reiniciar", 200, { method: "POST", data: controle });
+    const retomada = await json("/urna/iniciar", 200, { method: "POST", data: controle });
     assert.equal((await json("/urna/votar", 429, {
-      method: "POST", token: urna, data: { chapaId },
+      method: "POST", token: retomada.token, data: { chapaId },
     })).error, "COOLDOWN");
     assert.equal((await json("/aluno/minha-turma", 200, { token: aluno })).resultado, null);
 
@@ -106,6 +108,7 @@ test("fluxo escolar: abertura, voto, apuração, edição e relatório", async (
     });
     await json("/urna/iniciar", 200, { method: "POST", data: controleVazia });
     await json("/urna/encerrar", 200, { method: "POST", data: controleVazia });
+    await json("/urna/iniciar", 409, { method: "POST", data: controleVazia });
     const painel = await json("/aluno/minha-turma", 200, { token: consulta.token });
     const turmas = await json("/admin/apuracao", 200, { token: admin });
     const { semVotos, empate, vencedor } = turmas.find((t) => t.id === vazia.id);
