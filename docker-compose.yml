@@ -1,0 +1,30 @@
+services:
+  server:
+    build: ./server
+    environment:
+      - PORT=3001
+      - DATABASE_PATH=/data/data.sqlite
+      - UPLOADS_PATH=/data/uploads
+      - JWT_SECRET=${JWT_SECRET:?Defina JWT_SECRET}
+      - JWT_EXPIRES_IN=8h
+      - URNA_TOKEN_EXPIRES_IN=4h
+      - ADMIN_RESET_PIN=${ADMIN_RESET_PIN:?Defina ADMIN_RESET_PIN}
+      - INITIAL_ADMIN_USERNAME=${INITIAL_ADMIN_USERNAME:-}
+      - INITIAL_ADMIN_PASSWORD=${INITIAL_ADMIN_PASSWORD:-}
+      - PIN_RATE_LIMIT_MAX=5
+      - PIN_RATE_LIMIT_WINDOW_SECONDS=60
+      - VOTE_COOLDOWN_SECONDS=10
+    volumes:
+      - eleicao_data:/data
+    ports:
+      - "3001:3001"
+
+  web:
+    build: ./web
+    depends_on:
+      - server
+    ports:
+      - "8080:80"
+
+volumes:
+  eleicao_data:
