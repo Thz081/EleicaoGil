@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomBytes } from "node:crypto";
+import test from "node:test";
+
+test("fluxo escolar: abertura, voto, apuração, edição e relatório", async () => {
+  process.env.DATABASE_PATH = ":memory:";
+  process.env.JWT_SECRET = randomBytes(32).toString("hex");
+  process.env.ADMIN_RESET_PIN = "";
+  process.env.VOTE_COOLDOWN_SECONDS = "10";
+  process.env.PIN_RATE_LIMIT_MAX = "5";
+  process.env.PIN_RATE_LIMIT_WINDOW_SECONDS = "60";
+  process.env.UPLOADS_PATH = await mkdtemp(join(tmpdir(), "eleicaogil-smoke-"));
+
+  const { createApp } = await import("../dist/app.js");
+  const { db, initDb } = await import("../dist/db.js");
+  const { hashPassword } = await import("../dist/auth/password.js");
+
+  initDb();
+  const password = randomBytes(18).toString("hex");
+  db.prepare("INSERT INTO admins (username, password_hash, created_at) VALUES (?, ?, ?)")
+    .run("admin-teste", await hashPassword(password), new Date().toISOString());
+
+  const server = createApp().listen(0, "127.0.0.1");
+  await once(server, "listening");
+
+  async function json(path, expected, { method = "GET", data, token } = {}) {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+      method,
+      headers: {
+        ...(data && { "Content-Type": "application/json" }),
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      body: data && JSON.stringify(data),
+    });
+    assert.equal(response.status, expected, `${method} ${path}`);
+    return response.json();
+  }
+
+  try {
+    assert.deepEqual(await json("/health", 200), { ok: true });
+    await json("/admin/apuracao", 401);
+    const { token: admin } = await json("/auth/login", 200, {
+      method: "POST", data: { username: "admin-teste", password },
+    });
+
+    const chapas = [
+      { nome_chapa: "Chapa A", representante: "Representante A", vice: "Vice A" },
+      { nome_chapa: "Chapa B", representante: "Representante B", vice: "Vice B" },
+    ];
+    const dadosTurma = { nome: "Turma de teste", periodo: "2026", senha_aluno: "aluno-teste", chapas };
+    const { id: turmaId, pin } = await json("/admin/turmas", 201, {
+      method: "POST", token: admin, data: dadosTurma,
+    });
+    assert.match(pin, /^\d{6}$/);
+    const [turma] = await json("/public/turmas", 200);
+    const [{ id: chapaId }] = turma.chapas;
+    const controle = { turmaId, pin };
+    const { token: aluno } = await json("/aluno/entrar", 200, {
+      method: "POST", data: { turmaId, senha: dadosTurma.senha_aluno },
+    });
+    const { token: urna } = await json("/urna/iniciar", 200, { method: "POST", data: controle });
+    await json("/urna/votar", 200, { method: "POST", token: urna, data: { chapaId } });
+    assert.equal((await json("/urna/votar", 429, {
+      method: "POST", token: urna, data: { chapaId },
+    })).error, "COOLDOWN");
+    assert.equal((await json("/aluno/minha-turma", 200, { token: aluno })).resultado, null);
+
+    const edit = { ...dadosTurma, nome: "Turma revisada", status: "ABERTA" };
+    await json(`/admin/turmas/${turmaId}`, 200, { method: "PUT", token: admin, data: edit });
+    assert.equal((await json(`/admin/turmas/${turmaId}`, 409, {
+      method: "PUT", token: admin, data: { ...edit, chapas: [chapas[1]] },
+    })).error, "CHAPAS_COM_VOTOS");
+    await json("/urna/encerrar", 200, { method: "POST", data: controle });
+    const resultado = await json("/aluno/minha-turma", 200, { token: aluno });
+    assert.equal(resultado.resultado.vencedor, "Chapa A");
+    assert.equal(resultado.chapas.find((chapa) => chapa.id === chapaId).votos, 1);
+
+    const pdf = await fetch(`http://127.0.0.1:${server.address().port}/admin/apuracao/pdf`, {
+      headers: { Authorization: `Bearer ${admin}` },
+    });
+    assert.equal(pdf.status, 200);
+    assert.match(pdf.headers.get("content-type"), /^application\/pdf\b/);
+    assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 4).toString(), "%PDF");
+
+    assert.equal((await json("/admin/zerar", 503, {
+      method: "POST", token: admin, data: { confirmText: "ZERAR ELEICAO", password, adminResetPin: "teste" },
+    })).error, "RESET_NOT_CONFIGURED");
+    await json("/urna/reabrir", 200, { method: "POST", data: controle });
+    assert.equal((await json("/urna/votar", 409, {
+      method: "POST", token: urna, data: { chapaId },
+    })).error, "TURMA_NAO_ABERTA");
+    const [apuracao] = await json("/admin/apuracao", 200, { token: admin });
+    assert.equal(apuracao.chapas.find((chapa) => chapa.id === chapaId).votos, 1);
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    db.close();
+  }
+});
