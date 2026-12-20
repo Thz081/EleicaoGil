@@ -1,0 +1,67 @@
+# EleicaoGil
+
+Aplicação de votação escolar para eleger representantes e vices por turma. O painel administrativo cadastra as chapas, gera PINs de mesário e exporta a apuração em PDF. A urna registra votos presenciais. O painel do aluno mostra o resultado da própria turma depois do encerramento.
+
+## Desenvolvimento local
+
+Use Node.js 22 e npm. Abra dois terminais.
+
+**Servidor**
+
+```bash
+cd server
+npm ci
+```
+
+Copie `.env.example` para `.env` dentro de `server` e preencha apenas na sua máquina:
+
+| Variável | Uso |
+| --- | --- |
+| `JWT_SECRET` | Segredo usado para assinar as sessões. Use 32 bytes ou mais. |
+| `INITIAL_ADMIN_USERNAME` e `INITIAL_ADMIN_PASSWORD` | Credenciais próprias para criar o primeiro administrador num banco vazio. |
+| `ADMIN_RESET_PIN` | PIN exclusivo para autorizar a operação de zerar votos. Sem configuração a operação fica indisponível. |
+| `DATABASE_PATH` e `UPLOADS_PATH` | Caminhos locais do banco e dos uploads. |
+| `HOST` e `CORS_ORIGIN` | Endereço de escuta da API e origem permitida para chamadas diretas do navegador. |
+
+Para gerar um segredo com o Node, rode localmente:
+
+```bash
+node -p "require('node:crypto').randomBytes(32).toString('hex')"
+npm run dev
+```
+
+O servidor cria o banco configurado se ele ainda não existir. Em um banco já inicializado, mudar as variáveis do administrador inicial não troca a senha existente. Use um banco separado para demonstrações e testes. O seed opcional, `npm run seed`, cria turmas fictícias em um banco vazio de turmas e exibe os PINs uma vez no terminal.
+
+**Frontend**
+
+```bash
+cd web
+npm ci
+npm run dev
+```
+
+O Vite encaminha `/api` e `/uploads` ao servidor local. Acesse [a urna](http://localhost:5173/urna), [o painel do aluno](http://localhost:5173/aluno/login) ou [o login do admin](http://localhost:5173/admin/login).
+
+## Docker
+
+Na raiz, configure um `.env` privado com `JWT_SECRET`, `ADMIN_RESET_PIN` e, ao subir um banco vazio, `INITIAL_ADMIN_USERNAME` e `INITIAL_ADMIN_PASSWORD`. Em seguida:
+
+```bash
+docker compose up --build
+```
+
+Acesse `http://localhost:8080`. O Compose cria um volume local para o SQLite e os uploads. Faça backup desse volume antes de atualizar o ambiente ou zerar uma eleição.
+
+## Fluxo da votação
+
+1. O administrador cria a turma, cadastra as chapas e compartilha a senha de consulta com os alunos. O PIN de abertura é entregue somente ao mesário.
+2. O mesário abre a turma pela urna. Cada eleitor seleciona uma chapa e confirma. O servidor aplica um intervalo entre votos por turma.
+3. O mesário encerra a votação com o PIN. A consulta dos alunos mostra a apuração da turma encerrada. O administrador também pode exportar PDFs.
+4. Alterar informações da turma preserva o vínculo dos votos já registrados. Para evitar mudanças no resultado, o servidor bloqueia a alteração de chapas que já receberam votação.
+5. Zerar é uma operação administrativa destrutiva. Ela exige confirmação, senha da conta e PIN administrativo configurado.
+
+## Build e verificação
+
+Em `server` e `web`, rode `npm ci` seguido de `npm run build`. No servidor, `npm run test:smoke` testa o fluxo HTTP com dados fictícios e um SQLite em memória.
+
+Guarde arquivos `.env`, bancos SQLite, volumes e uploads fora do Git. O sistema foi pensado para uma eleição escolar acompanhada por um mesário. Para usar fora da rede local, configure HTTPS, faça backups e revise a política de acesso a dados dos alunos.
