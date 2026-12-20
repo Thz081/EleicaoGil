@@ -1,3 +1,4 @@
+import { apurar, textoResultado } from "../utils/apuracao.js";
 import { Router } from "express";
 import { z } from "zod";
 import multer from "multer";
@@ -194,16 +195,7 @@ function apuracaoData() {
 
   return turmas.map((t) => {
     const cs = chapasByTurma.get(t.id) || [];
-    const sorted = [...cs].sort((a, b) => b.votos - a.votos);
-    let vencedor: string | null = null;
-    let empate = false;
-    if (sorted.length === 1) {
-      vencedor = sorted[0].nome_chapa;
-    } else if (sorted.length >= 2) {
-      empate = sorted[0].votos === sorted[1].votos;
-      if (!empate) vencedor = sorted[0].nome_chapa;
-    }
-    return { ...t, chapas: cs, vencedor, empate };
+    return { ...t, chapas: cs, ...apurar(cs) };
   });
 }
 
@@ -218,8 +210,7 @@ adminRouter.get("/apuracao/pdf", (req: AuthedRequest, res) => {
   for (const t of data) {
     section(doc, `${t.nome} — ${t.periodo} (${t.status})`);
     for (const c of t.chapas) doc.fontSize(11).text(`${c.nome_chapa}: ${c.votos} voto(s)`);
-    if (t.empate) doc.fontSize(11).text("Resultado: EMPATE");
-    else doc.fontSize(11).text(`Vencedora: ${t.vencedor ?? "-"}`);
+    doc.fontSize(11).text(textoResultado(t));
     line(doc);
   }
   doc.end();
@@ -242,8 +233,7 @@ adminRouter.get("/turmas/:id/resultado.pdf", (req: AuthedRequest, res) => {
   for (const c of data.chapas)
     doc.fontSize(11).text(`${c.nome_chapa} (${c.representante} / ${c.vice}): ${c.votos}`);
   line(doc);
-  if (data.empate) doc.fontSize(12).text("Resultado: EMPATE");
-  else doc.fontSize(12).text(`Vencedora: ${data.vencedor ?? "-"}`);
+  doc.fontSize(12).text(textoResultado(data));
   doc.end();
   audit(req, "GERAR_PDF_TURMA", `turmaId=${turmaId}`);
 });

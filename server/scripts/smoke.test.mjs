@@ -95,8 +95,41 @@ test("fluxo escolar: abertura, voto, apuração, edição e relatório", async (
     })).error, "TURMA_NAO_ABERTA");
     const [apuracao] = await json("/admin/apuracao", 200, { token: admin });
     assert.equal(apuracao.chapas.find((chapa) => chapa.id === chapaId).votos, 1);
+
+    const vazia = await json("/admin/turmas", 201, {
+      method: "POST", token: admin,
+      data: { ...dadosTurma, nome: "Turma sem votos", chapas: chapas.slice(0, 1) },
+    });
+    const controleVazia = { turmaId: vazia.id, pin: vazia.pin };
+    const consulta = await json("/aluno/entrar", 200, {
+      method: "POST", data: { turmaId: vazia.id, senha: dadosTurma.senha_aluno },
+    });
+    await json("/urna/iniciar", 200, { method: "POST", data: controleVazia });
+    await json("/urna/encerrar", 200, { method: "POST", data: controleVazia });
+    const painel = await json("/aluno/minha-turma", 200, { token: consulta.token });
+    const turmas = await json("/admin/apuracao", 200, { token: admin });
+    const { semVotos, empate, vencedor } = turmas.find((t) => t.id === vazia.id);
+    assert.deepEqual(painel.resultado, { semVotos: true, empate: false, vencedor: null });
+    assert.deepEqual({ semVotos, empate, vencedor }, painel.resultado);
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     db.close();
+  }
+});
+
+test("apuração distingue ausência de votos, empate e vitória", async () => {
+  const { apurar, textoResultado } = await import("../dist/utils/apuracao.js");
+  for (const [votos, semVotos, empate, vencedor, texto] of [
+    [[0], true, false, null, "Resultado: Sem votos"],
+    [[0, 0], true, false, null, "Resultado: Sem votos"],
+    [[1], false, false, "A", "Vencedora: A"],
+    [[1, 1], false, true, null, "Resultado: EMPATE"],
+    [[2, 1], false, false, "A", "Vencedora: A"],
+    [[0, 2, 2], false, true, null, "Resultado: EMPATE"],
+    [[0, 1], false, false, "B", "Vencedora: B"],
+  ]) {
+    const resultado = apurar(votos.map((n, i) => ({ nome_chapa: "ABC"[i], votos: n })));
+    assert.deepEqual(resultado, { semVotos, empate, vencedor }, JSON.stringify(votos));
+    assert.equal(textoResultado(resultado), texto);
   }
 });

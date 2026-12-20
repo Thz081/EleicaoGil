@@ -16,7 +16,7 @@ type TurmaAluno = {
   periodo: string;
   status: "NAO_INICIADA" | "ABERTA" | "ENCERRADA";
   chapas: ChapaAluno[];
-  resultado: { vencedor: string | null; empate: boolean } | null;
+  resultado: { vencedor: string | null; empate: boolean; semVotos: boolean } | null;
 };
 
 export default function AlunoPanel() {
@@ -103,7 +103,9 @@ export default function AlunoPanel() {
           <div style={{ fontWeight: 800, fontSize: 18, color: "var(--blue-dark)", marginBottom: 4 }}>
             🏆 Resultado Final
           </div>
-          {turma.resultado.empate ? (
+          {turma.resultado.semVotos ? (
+            <strong>Sem votos</strong>
+          ) : turma.resultado.empate ? (
             <div style={{ fontWeight: 700, color: "#92400e", fontSize: 16 }}>
               Empate! Nenhuma chapa venceu.
             </div>

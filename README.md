@@ -70,6 +70,7 @@ Acesse `http://localhost:8080`. O Compose cria um volume local para o SQLite e o
 1. O administrador cria a turma, cadastra as chapas e compartilha a senha de consulta com os alunos. O PIN de abertura é entregue somente ao mesário.
 2. O mesário abre a turma pela urna. Cada eleitor seleciona uma chapa e confirma. O servidor aplica um intervalo entre votos por turma.
 3. O mesário encerra a votação com o PIN. A consulta dos alunos mostra a apuração da turma encerrada. O administrador também pode exportar PDFs.
+   Se nenhuma chapa recebeu votos, os painéis e os PDFs mostram **Sem votos**, mesmo com uma única chapa. Só há empate quando duas ou mais chapas dividem a liderança com pelo menos um voto cada.
 4. Alterar informações da turma preserva o vínculo dos votos já registrados. Para evitar mudanças no resultado, o servidor bloqueia a alteração de chapas que já receberam votação.
 5. Zerar é uma operação administrativa destrutiva. Ela exige confirmação, senha da conta e PIN administrativo configurado.
 

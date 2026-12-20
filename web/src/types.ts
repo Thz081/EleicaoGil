@@ -17,4 +17,5 @@ export type Turma = {
   chapas: Chapa[];
   vencedor?: string | null;
   empate?: boolean;
+  semVotos?: boolean;
 };

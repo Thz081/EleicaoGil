@@ -63,7 +63,7 @@ export default function AdminApuracao() {
                 </div>
                 <div style={{ marginTop: 6, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
                   {badge(t.status)}
-                  {t.empate ? <span className="badge badge-closed">EMPATE</span> : <span className="badge">Vencedora: {t.vencedor ?? "-"}</span>}
+                  {t.semVotos ? <span className="badge">Sem votos</span> : t.empate ? <span className="badge badge-closed">EMPATE</span> : <span className="badge">Vencedora: {t.vencedor ?? "-"}</span>}
                 </div>
               </div>
               <button className="btn btn-outline" onClick={() => baixar(`/admin/turmas/${t.id}/resultado.pdf`, `resultado-turma-${t.id}.pdf`)}>
