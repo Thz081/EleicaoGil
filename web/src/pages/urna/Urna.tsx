@@ -37,6 +37,7 @@ export default function Urna() {
   const [chapaSelecionada, setChapaSelecionada] = useState<number | null>(null);
 
   // overlay de privacidade pós-voto
+  const [enviando, setEnviando] = useState(false);
   const [votoConfirmado, setVotoConfirmado] = useState(false);
   const [cooldown, setCooldown] = useState(0);
 
@@ -104,12 +105,11 @@ export default function Urna() {
   }
 
   async function confirmarVoto() {
-    if (!urnaToken || cooldown > 0 || !chapaSelecionada) return;
+    if (enviando || !urnaToken || cooldown > 0 || !chapaSelecionada) return;
     setErro(null);
     setMsg(null);
 
-    // toca antes do await — dentro do gesto do usuário
-    playVoteSound();
+    setEnviando(true);
 
     try {
       const voto = await api<{ ok: true; cooldownSeconds: number }>("/urna/votar", {
@@ -118,7 +118,7 @@ export default function Urna() {
         body: JSON.stringify({ chapaId: chapaSelecionada })
       });
 
-      // limpa seleção e mostra overlay de privacidade
+      playVoteSound();
       setChapaSelecionada(null);
       setVotoConfirmado(voto.cooldownSeconds > 0);
       aguardar(voto.cooldownSeconds);
@@ -139,6 +139,8 @@ export default function Urna() {
           aguardar(parsed.cooldownSeconds, parsed.remainingSeconds);
         }
       } catch {}
+    } finally {
+      setEnviando(false);
     }
   }
 
@@ -229,6 +231,7 @@ export default function Urna() {
             <label>Turma</label>
             <select
               className="input"
+              disabled={enviando}
               value={selectedId}
               onChange={(e) => {
                 const v = e.target.value;
@@ -268,7 +271,7 @@ export default function Urna() {
             <button
               className="btn btn-outline urna-mesario"
               onClick={() => setMesarioOpen(true)}
-              disabled={!selectedId}
+              disabled={enviando || !selectedId}
             >
               Painel do mesário
             </button>
@@ -337,7 +340,7 @@ export default function Urna() {
                       className={`card card-select urna-chapa ${isSel ? "selected" : ""}`}
                       style={{ width: "100%" }}
                       onClick={() => setChapaSelecionada(c.id)}
-                      disabled={!urnaToken || cooldown > 0 || selected.status === "ENCERRADA"}
+                      disabled={enviando || !urnaToken || cooldown > 0 || selected.status === "ENCERRADA"}
                     >
                       <div className="urna-chapa-title">{c.nome_chapa}</div>
                       <div className="urna-chapa-body">
@@ -359,9 +362,9 @@ export default function Urna() {
               <button
                 className="btn btn-primary big"
                 onClick={confirmarVoto}
-                disabled={!urnaToken || cooldown > 0 || selected.status === "ENCERRADA" || !chapaSelecionada}
+                disabled={enviando || !urnaToken || cooldown > 0 || selected.status === "ENCERRADA" || !chapaSelecionada}
               >
-                Confirmar voto
+                {enviando ? "Registrando…" : "Confirmar voto"}
               </button>
               {!urnaToken && (
                 <span style={{ color: "var(--muted)", fontSize: 13 }}>
