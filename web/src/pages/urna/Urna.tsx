@@ -113,6 +113,11 @@ export default function Urna() {
       setErro(parseApiError(e?.message));
       try {
         const parsed = JSON.parse(e?.message);
+        if (parsed?.error === "UNAUTHENTICATED") {
+          setUrnaToken(null);
+          setChapaSelecionada(null);
+          setErro("Sessão expirada. Peça ao mesário para retomar a votação.");
+        }
         if (parsed?.remainingSeconds) setCooldown(Number(parsed.remainingSeconds));
       } catch {}
     }
@@ -350,9 +355,10 @@ export default function Urna() {
               <MesarioModal
                 pin={mesarioPin}
                 setPin={setMesarioPin}
-                onClose={() => setMesarioOpen(false)}
+                onClose={() => { setMesarioOpen(false); setMesarioPin(""); }}
+                sessaoAtiva={Boolean(urnaToken)}
                 turmaStatus={selected.status}
-                onIniciar={async () => { await iniciar(); setMesarioOpen(false); }}
+                onIniciar={async () => { await iniciar(); setMesarioOpen(false); setMesarioPin(""); }}
                 onReiniciar={async () => { await reiniciarSessao(mesarioPin); setMesarioOpen(false); setMesarioPin(""); }}
                 onReabrir={async () => { await reabrirTurma(mesarioPin); setMesarioOpen(false); setMesarioPin(""); }}
                 onEncerrar={async () => { await encerrar(mesarioPin); setMesarioOpen(false); setMesarioPin(""); }}
@@ -388,11 +394,13 @@ function MesarioModal(props: {
   onReiniciar: () => Promise<void>;
   onReabrir: () => Promise<void>;
   onEncerrar: () => Promise<void>;
+  sessaoAtiva: boolean;
   canAct: boolean;
   turmaStatus: Turma["status"];
 }) {
   const { pin, setPin, onClose, onIniciar, onReiniciar, onReabrir, onEncerrar, canAct, turmaStatus } = props;
   const [busy, setBusy] = useState(false);
+  const emAndamento = turmaStatus === "ABERTA" && props.sessaoAtiva;
   const disabled = busy || !canAct || !pin;
 
   const wrap = (fn: () => Promise<void>) => async () => {
@@ -416,20 +424,21 @@ function MesarioModal(props: {
           className="input"
           value={pin}
           onChange={(e) => setPin(e.target.value)}
+          type="password"
           placeholder="000000"
           inputMode="numeric"
         />
 
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
           <button
-            className={turmaStatus === "ABERTA" ? "btn btn-muted" : "btn btn-primary"}
-            disabled={disabled || turmaStatus === "ENCERRADA" || turmaStatus === "ABERTA"}
+            className={emAndamento ? "btn btn-muted" : "btn btn-primary"}
+            disabled={disabled || turmaStatus === "ENCERRADA" || emAndamento}
             onClick={wrap(onIniciar)}
           >
-            {turmaStatus === "ABERTA" ? "Votação em andamento" : "Iniciar votação"}
+            {emAndamento ? "Votação em andamento" : turmaStatus === "ABERTA" ? "Retomar votação" : "Iniciar votação"}
           </button>
 
-          <button className="btn btn-muted" disabled={disabled} onClick={wrap(onReiniciar)}>
+          <button className="btn btn-muted" disabled={disabled || !props.sessaoAtiva} onClick={wrap(onReiniciar)}>
             Reiniciar sessão
           </button>
 
