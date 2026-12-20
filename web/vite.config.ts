@@ -6,9 +6,10 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": {
+      "^/api/": {
         target: "http://localhost:3001",
-        changeOrigin: true
+        changeOrigin: true,
+        rewrite: (path) => path.slice("/api".length)
       },
       "/uploads": {
         target: "http://localhost:3001",
