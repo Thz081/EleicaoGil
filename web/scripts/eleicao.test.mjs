@@ -54,6 +54,13 @@ test("cadastro, votação e consulta do resultado", async t => {
   await urna.getByText("Voto registrado!").waitFor();
   assert.ok(await botao(urna, /Chapa Lua/).isDisabled());
 
+  await urna.reload();
+  await selecionarTurma(urna);
+  await painel(urna, pin, "Retomar votação");
+  await painel(urna, pin, "Reiniciar sessão");
+  await painel(urna, pin, "Retomar votação");
+  await urna.getByText("Urna liberada para votação.").waitFor();
+
   const aluno = await pagina();
   await aluno.goto("/aluno/login");
   await selecionarTurma(aluno);
