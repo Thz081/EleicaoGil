@@ -58,3 +58,32 @@ jobs:
           export JWT_SECRET="$(openssl rand -hex 32)"
           export ADMIN_RESET_PIN="$(openssl rand -hex 8)"
           docker compose config --quiet
+
+  jornada:
+    name: Votação no Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            web/package-lock.json
+      - name: Compilar a API
+        working-directory: server
+        run: |
+          npm ci
+          npm run build
+      - name: Preparar o Chromium
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+      - name: Conferir cadastro, votação, resultado e PDFs
+        working-directory: web
+        run: npm run test:e2e
