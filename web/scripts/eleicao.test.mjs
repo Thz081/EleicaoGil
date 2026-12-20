@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { iniciarEleicao } from "./ambiente.mjs";
 
@@ -66,6 +67,19 @@ test("cadastro, votação e consulta do resultado", async t => {
   await urna.getByText("Votação encerrada.").waitFor();
   await botao(aluno, "Atualizar").click();
   await aluno.getByText(/Vencedora: Chapa Sol/).waitFor();
-  await aluno.getByText("1 voto", { exact: true }).waitFor();
-  await aluno.getByText("0 votos", { exact: true }).waitFor();
+  for (const [chapa, votos] of [["Chapa Sol", "1 voto"], ["Chapa Lua", "0 votos"]]) {
+    const cartao = aluno.locator(".card").filter({ has: aluno.getByText(chapa, { exact: true }) });
+    await cartao.getByText(votos, { exact: true }).waitFor();
+  }
+
+  await admin.goto("/admin/apuracao");
+  for (const nome of ["Baixar PDF Geral", "PDF da Turma"]) {
+    const download = admin.waitForEvent("download");
+    await botao(admin, nome).click();
+    const arquivo = await download;
+    assert.match(arquivo.suggestedFilename(), /\.pdf$/i);
+    const dados = await readFile(await arquivo.path());
+    assert.equal(dados.subarray(0, 5).toString(), "%PDF-");
+    assert.ok(dados.toString("latin1").trimEnd().endsWith("%%EOF"));
+  }
 });
