@@ -1,0 +1,27 @@
+# Dependências e artefatos gerados
+node_modules/
+dist/
+build/
+coverage/
+*.log
+# Configuração local
+.env*
+!.env.example
+.vscode/
+# Dados locais e uploads
+_volumes/
+uploads/
+volumes/
+*.sqlite*
+*.sqlite3*
+*.db
+*.db-*
+*.db3*
+*.pem
+*.key
+*.pfx
+*.p12
+*.dump
+# Snapshot gerado pode conter configuração local
+project_snapshot.md
+snapshot.py

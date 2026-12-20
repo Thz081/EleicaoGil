@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.log
+.env*
+*.sqlite*
+*.db
+*.db-*
+uploads/
+_volumes/
+volumes/
