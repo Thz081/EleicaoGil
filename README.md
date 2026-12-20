@@ -78,3 +78,9 @@ Acesse `http://localhost:8080`. O Compose cria um volume local para o SQLite e o
 Em `server` e `web`, rode `npm ci` seguido de `npm run build`. Em `web`, rode `npm run test:proxy` para conferir as regras do Vite. No servidor, `npm run test:smoke` testa o fluxo HTTP com dados fictícios e um SQLite em memória.
 
 Guarde arquivos `.env`, bancos SQLite, volumes e uploads fora do Git. O sistema foi pensado para uma eleição escolar acompanhada por um mesário. Para usar fora da rede local, configure HTTPS, faça backups e revise a política de acesso a dados dos alunos.
+
+O [CI](https://github.com/Thz081/EleicaoGil/actions/workflows/ci.yml) repete essas verificações em paralelo nos PRs para `main`, nos pushes para `main` e por acionamento manual. Para reproduzir a etapa do Compose na raiz, sem iniciar serviços, rode:
+
+```bash
+JWT_SECRET="$(openssl rand -hex 32)" ADMIN_RESET_PIN="$(openssl rand -hex 8)" docker compose config --quiet
+```
