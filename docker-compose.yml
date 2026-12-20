@@ -13,7 +13,7 @@ services:
       - INITIAL_ADMIN_PASSWORD=${INITIAL_ADMIN_PASSWORD:-}
       - PIN_RATE_LIMIT_MAX=5
       - PIN_RATE_LIMIT_WINDOW_SECONDS=60
-      - VOTE_COOLDOWN_SECONDS=10
+      - VOTE_COOLDOWN_SECONDS=${VOTE_COOLDOWN_SECONDS:-10}
     volumes:
       - eleicao_data:/data
     ports:

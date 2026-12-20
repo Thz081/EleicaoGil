@@ -10,7 +10,7 @@ test("fluxo escolar: abertura, voto, apuração, edição e relatório", async (
   process.env.DATABASE_PATH = ":memory:";
   process.env.JWT_SECRET = randomBytes(32).toString("hex");
   process.env.ADMIN_RESET_PIN = "";
-  process.env.VOTE_COOLDOWN_SECONDS = "10";
+  process.env.VOTE_COOLDOWN_SECONDS = "15";
   process.env.PIN_RATE_LIMIT_MAX = "5";
   process.env.PIN_RATE_LIMIT_WINDOW_SECONDS = "60";
   process.env.UPLOADS_PATH = await mkdtemp(join(tmpdir(), "eleicaogil-smoke-"));
@@ -62,13 +62,19 @@ test("fluxo escolar: abertura, voto, apuração, edição e relatório", async (
     const { token: aluno } = await json("/aluno/entrar", 200, {
       method: "POST", data: { turmaId, senha: dadosTurma.senha_aluno },
     });
-    const { token: urna } = await json("/urna/iniciar", 200, { method: "POST", data: controle });
-    await json("/urna/votar", 200, { method: "POST", token: urna, data: { chapaId } });
+    const { token: urna, remainingSeconds } = await json("/urna/iniciar", 200, { method: "POST", data: controle });
+    assert.equal(remainingSeconds, 0);
+    const voto = await json("/urna/votar", 200, { method: "POST", token: urna, data: { chapaId } });
+    assert.equal(voto.cooldownSeconds, 15);
     await json("/urna/reiniciar", 200, { method: "POST", data: controle });
     const retomada = await json("/urna/iniciar", 200, { method: "POST", data: controle });
-    assert.equal((await json("/urna/votar", 429, {
+    assert.ok(retomada.remainingSeconds > 0 && retomada.remainingSeconds <= 15);
+    const espera = await json("/urna/votar", 429, {
       method: "POST", token: retomada.token, data: { chapaId },
-    })).error, "COOLDOWN");
+    });
+    assert.equal(espera.error, "COOLDOWN");
+    assert.equal(espera.cooldownSeconds, 15);
+    assert.ok(espera.remainingSeconds > 0 && espera.remainingSeconds <= retomada.remainingSeconds);
     assert.equal((await json("/aluno/minha-turma", 200, { token: aluno })).resultado, null);
 
     const edit = { ...dadosTurma, nome: "Turma revisada", status: "ABERTA" };

@@ -20,6 +20,7 @@ Copie `.env.example` para `.env` dentro de `server` e preencha apenas na sua má
 | `JWT_SECRET` | Segredo usado para assinar as sessões. Use 32 bytes ou mais. |
 | `INITIAL_ADMIN_USERNAME` e `INITIAL_ADMIN_PASSWORD` | Credenciais próprias para criar o primeiro administrador num banco vazio. |
 | `ADMIN_RESET_PIN` | PIN exclusivo para autorizar a operação de zerar votos. Sem configuração a operação fica indisponível. |
+| `VOTE_COOLDOWN_SECONDS` | Intervalo por turma em segundos inteiros. O padrão é 10. Zero desativa a espera. Valores negativos ou inválidos usam o padrão. |
 | `DATABASE_PATH` e `UPLOADS_PATH` | Caminhos locais do banco e dos uploads. |
 | `HOST` e `CORS_ORIGIN` | Endereço de escuta da API e origem permitida para chamadas diretas do navegador. |
 

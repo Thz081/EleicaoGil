@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, useRef } from "react";
 import { api } from "../../api/client";
 import type { Turma } from "../../types";
 
-type IniciarResp = { token: string; turmaId: number };
+type Intervalo = { cooldownSeconds: number; remainingSeconds: number };
+type IniciarResp = Intervalo & { token: string; turmaId: number };
 
 export default function Urna() {
   const voteAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -36,6 +37,7 @@ export default function Urna() {
   const [chapaSelecionada, setChapaSelecionada] = useState<number | null>(null);
 
   // overlay de privacidade pós-voto
+  const [enviando, setEnviando] = useState(false);
   const [votoConfirmado, setVotoConfirmado] = useState(false);
   const [cooldown, setCooldown] = useState(0);
 
@@ -62,15 +64,27 @@ export default function Urna() {
 
   useEffect(() => { carregar(); }, []);
 
-  // cooldown countdown — quando chega a 0, esconde o overlay
+  const [duracao, setDuracao] = useState(0);
+  const [fim, setFim] = useState(0);
+
+  function aguardar(total: number, segundos = total) {
+    setDuracao(total);
+    setCooldown(segundos);
+    setFim(segundos > 0 ? Date.now() + segundos * 1000 : 0);
+  }
+
   useEffect(() => {
-    if (cooldown <= 0) {
-      setVotoConfirmado(false);
-      return;
-    }
-    const t = setInterval(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
-    return () => clearInterval(t);
-  }, [cooldown]);
+    if (!fim) return;
+    const timer = window.setInterval(() => {
+      const segundos = Math.max(0, Math.ceil((fim - Date.now()) / 1000));
+      setCooldown(segundos);
+      if (!segundos) {
+        setVotoConfirmado(false);
+        setFim(0);
+      }
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [fim]);
 
   async function iniciar() {
     if (!selectedId) return;
@@ -82,6 +96,7 @@ export default function Urna() {
         body: JSON.stringify({ turmaId: selectedId, pin: mesarioPin })
       });
       setUrnaToken(resp.token);
+      aguardar(resp.cooldownSeconds, resp.remainingSeconds);
       setMsg("Urna liberada para votação.");
       await carregar();
     } catch (e: any) {
@@ -90,24 +105,23 @@ export default function Urna() {
   }
 
   async function confirmarVoto() {
-    if (!urnaToken || cooldown > 0 || !chapaSelecionada) return;
+    if (enviando || !urnaToken || cooldown > 0 || !chapaSelecionada) return;
     setErro(null);
     setMsg(null);
 
-    // toca antes do await — dentro do gesto do usuário
-    playVoteSound();
+    setEnviando(true);
 
     try {
-      await api<{ ok: true }>("/urna/votar", {
+      const voto = await api<{ ok: true; cooldownSeconds: number }>("/urna/votar", {
         method: "POST",
         headers: { Authorization: `Bearer ${urnaToken}` },
         body: JSON.stringify({ chapaId: chapaSelecionada })
       });
 
-      // limpa seleção e mostra overlay de privacidade
+      playVoteSound();
       setChapaSelecionada(null);
-      setVotoConfirmado(true);
-      setCooldown(10);
+      setVotoConfirmado(voto.cooldownSeconds > 0);
+      aguardar(voto.cooldownSeconds);
       await carregar();
     } catch (e: any) {
       setErro(parseApiError(e?.message));
@@ -118,8 +132,15 @@ export default function Urna() {
           setChapaSelecionada(null);
           setErro("Sessão expirada. Peça ao mesário para retomar a votação.");
         }
-        if (parsed?.remainingSeconds) setCooldown(Number(parsed.remainingSeconds));
+        if (parsed?.error === "COOLDOWN") {
+          setChapaSelecionada(null);
+          setErro(null);
+          setVotoConfirmado(false);
+          aguardar(parsed.cooldownSeconds, parsed.remainingSeconds);
+        }
       } catch {}
+    } finally {
+      setEnviando(false);
     }
   }
 
@@ -135,7 +156,7 @@ export default function Urna() {
       setUrnaToken(null);
       setChapaSelecionada(null);
       setVotoConfirmado(false);
-      setCooldown(0);
+      aguardar(0);
       setMsg("Votação encerrada.");
       await carregar();
     } catch (e: any) {
@@ -153,7 +174,7 @@ export default function Urna() {
         body: JSON.stringify({ turmaId: selectedId, pin: pin2 })
       });
       setUrnaToken(null);
-      setCooldown(0);
+      aguardar(0);
       setVotoConfirmado(false);
       setChapaSelecionada(null);
       setMsg("Sessão reiniciada. Digite o PIN novamente para liberar nova votação.");
@@ -172,7 +193,7 @@ export default function Urna() {
         body: JSON.stringify({ turmaId: selectedId, pin: pin2 })
       });
       setUrnaToken(null);
-      setCooldown(0);
+      aguardar(0);
       setVotoConfirmado(false);
       setChapaSelecionada(null);
       setMsg("Turma reaberta. Digite o PIN e clique em 'Iniciar votação' para liberar.");
@@ -210,12 +231,13 @@ export default function Urna() {
             <label>Turma</label>
             <select
               className="input"
+              disabled={enviando}
               value={selectedId}
               onChange={(e) => {
                 const v = e.target.value;
                 setSelectedId(v ? Number(v) : "");
                 setUrnaToken(null);
-                setCooldown(0);
+                aguardar(0);
                 setVotoConfirmado(false);
                 setChapaSelecionada(null);
                 setMesarioPin("");
@@ -249,7 +271,7 @@ export default function Urna() {
             <button
               className="btn btn-outline urna-mesario"
               onClick={() => setMesarioOpen(true)}
-              disabled={!selectedId}
+              disabled={enviando || !selectedId}
             >
               Painel do mesário
             </button>
@@ -261,7 +283,7 @@ export default function Urna() {
           <div className="col-12 card" style={{ position: "relative", overflow: "hidden" }}>
 
             {/* OVERLAY DE PRIVACIDADE — cobre as chapas durante o cooldown */}
-            {votoConfirmado && (
+            {cooldown > 0 && (
               <div style={{
                 position: "absolute",
                 inset: 0,
@@ -274,9 +296,9 @@ export default function Urna() {
                 gap: 12,
                 borderRadius: "var(--radius)",
               }}>
-                <div style={{ fontSize: 56 }}>✅</div>
+                {votoConfirmado && <div style={{ fontSize: 56 }}>✅</div>}
                 <div style={{ fontWeight: 800, fontSize: 22, color: "var(--blue-dark)" }}>
-                  Voto registrado!
+                  {votoConfirmado ? "Voto registrado!" : "Aguarde o próximo voto"}
                 </div>
                 <div style={{ color: "var(--muted)", fontSize: 14 }}>
                   Próximo eleitor em {cooldown}s…
@@ -293,7 +315,7 @@ export default function Urna() {
                     height: "100%",
                     background: "var(--blue)",
                     borderRadius: 99,
-                    width: `${(cooldown / 10) * 100}%`,
+                    width: `${Math.min(100, Math.max(0, cooldown / Math.max(1, duracao) * 100))}%`,
                     transition: "width 1s linear",
                   }} />
                 </div>
@@ -318,7 +340,7 @@ export default function Urna() {
                       className={`card card-select urna-chapa ${isSel ? "selected" : ""}`}
                       style={{ width: "100%" }}
                       onClick={() => setChapaSelecionada(c.id)}
-                      disabled={!urnaToken || cooldown > 0 || selected.status === "ENCERRADA"}
+                      disabled={enviando || !urnaToken || cooldown > 0 || selected.status === "ENCERRADA"}
                     >
                       <div className="urna-chapa-title">{c.nome_chapa}</div>
                       <div className="urna-chapa-body">
@@ -340,9 +362,9 @@ export default function Urna() {
               <button
                 className="btn btn-primary big"
                 onClick={confirmarVoto}
-                disabled={!urnaToken || cooldown > 0 || selected.status === "ENCERRADA" || !chapaSelecionada}
+                disabled={enviando || !urnaToken || cooldown > 0 || selected.status === "ENCERRADA" || !chapaSelecionada}
               >
-                Confirmar voto
+                {enviando ? "Registrando…" : "Confirmar voto"}
               </button>
               {!urnaToken && (
                 <span style={{ color: "var(--muted)", fontSize: 13 }}>
