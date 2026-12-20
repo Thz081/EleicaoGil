@@ -74,6 +74,10 @@ Acesse `http://localhost:8080`. O Compose cria um volume local para o SQLite e o
 4. Alterar informações da turma preserva o vínculo dos votos já registrados. Para evitar mudanças no resultado, o servidor bloqueia a alteração de chapas que já receberam votação.
 5. Zerar é uma operação administrativa destrutiva. Ela exige confirmação, senha da conta e PIN administrativo configurado.
 
+## Retomar a votação
+
+Após recarregar a página ou usar **Reiniciar sessão**, selecione a turma aberta, entre no **Painel do mesário**, digite o PIN e escolha **Retomar votação**. Os votos e o intervalo desde o último voto são preservados. Uma turma encerrada só pode voltar a votar após **Reabrir votação** e **Iniciar votação**.
+
 ## Build e verificação
 
 Em `server` e `web`, rode `npm ci` seguido de `npm run build`. Em `web`, rode `npm run test:proxy` para conferir as regras do Vite. No servidor, `npm run test:smoke` testa o fluxo HTTP com dados fictícios e um SQLite em memória.
