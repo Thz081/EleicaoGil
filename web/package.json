@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host",
     "test:proxy": "node --test scripts/proxy.test.mjs",
+    "test:e2e": "node --test scripts/eleicao.test.mjs",
     "build": "tsc -p tsconfig.json && vite build",
     "preview": "vite preview --host"
   },
