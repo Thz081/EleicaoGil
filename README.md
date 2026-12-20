@@ -42,6 +42,19 @@ npm run dev
 
 O Vite encaminha `/api` e `/uploads` ao servidor local. Acesse [a urna](http://localhost:5173/urna), [o painel do aluno](http://localhost:5173/aluno/login) ou [o login do admin](http://localhost:5173/admin/login).
 
+### Conferir a conexão local
+
+Com os dois serviços em execução e as portas padrão, rode em outro terminal:
+
+```bash
+curl -i http://localhost:3001/health
+curl -i http://localhost:5173/api/health
+curl -i http://localhost:3001/public/turmas
+curl -i http://localhost:5173/api/public/turmas
+```
+
+As quatro consultas devem retornar HTTP 200. As duas primeiras retornam `{"ok":true}`. As duas últimas mostram a mesma lista de turmas, que será `[]` em um banco vazio. O Vite remove o prefixo `/api` antes de encaminhar a chamada ao Express e mantém o caminho de `/uploads` intacto.
+
 ## Docker
 
 Na raiz, configure um `.env` privado com `JWT_SECRET`, `ADMIN_RESET_PIN` e, ao subir um banco vazio, `INITIAL_ADMIN_USERNAME` e `INITIAL_ADMIN_PASSWORD`. Em seguida:
@@ -62,6 +75,6 @@ Acesse `http://localhost:8080`. O Compose cria um volume local para o SQLite e o
 
 ## Build e verificação
 
-Em `server` e `web`, rode `npm ci` seguido de `npm run build`. No servidor, `npm run test:smoke` testa o fluxo HTTP com dados fictícios e um SQLite em memória.
+Em `server` e `web`, rode `npm ci` seguido de `npm run build`. Em `web`, rode `npm run test:proxy` para conferir as regras do Vite. No servidor, `npm run test:smoke` testa o fluxo HTTP com dados fictícios e um SQLite em memória.
 
 Guarde arquivos `.env`, bancos SQLite, volumes e uploads fora do Git. O sistema foi pensado para uma eleição escolar acompanhada por um mesário. Para usar fora da rede local, configure HTTPS, faça backups e revise a política de acesso a dados dos alunos.
