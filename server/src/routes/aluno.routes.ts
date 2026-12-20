@@ -1,3 +1,4 @@
+import { apurar } from "../utils/apuracao.js";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db.js";
@@ -89,20 +90,9 @@ alunoRouter.get("/minha-turma", (req, res) => {
     votos: countMap.get(c.id) || 0
   }));
 
-  const sorted = [...chapasComVotos].sort((a, b) => b.votos - a.votos);
-  let vencedor: string | null = null;
-  let empate = false;
-
-  if (sorted.length === 1) {
-    vencedor = sorted[0].nome_chapa;
-  } else if (sorted.length >= 2) {
-    empate = sorted[0].votos === sorted[1].votos;
-    if (!empate) vencedor = sorted[0].nome_chapa;
-  }
-
   return res.json({
     ...turma,
     chapas: chapasComVotos,
-    resultado: { vencedor, empate }
+    resultado: apurar(chapasComVotos)
   });
 });
