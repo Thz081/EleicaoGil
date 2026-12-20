@@ -20,6 +20,7 @@ export async function iniciarEleicao(t) {
 
   // A API lê a configuração ao importar os módulos.
   Object.assign(process.env, {
+    DOTENV_CONFIG_PATH: join(uploads, ".env"),
     DATABASE_PATH: ":memory:",
     UPLOADS_PATH: uploads,
     JWT_SECRET: randomBytes(32).toString("hex"),
@@ -40,7 +41,7 @@ export async function iniciarEleicao(t) {
   // Preserva a reescrita de caminhos do vite.config.ts, alterando apenas o destino.
   vite = await createServer({
     mode: "test",
-    envFile: false,
+    envDir: false,
     server: {
       host: "127.0.0.1", port: 0, hmr: false,
       proxy: { "^/api/": { target }, "/uploads": { target } }
@@ -52,6 +53,10 @@ export async function iniciarEleicao(t) {
   async function pagina() {
     const page = await navegador.newPage({ baseURL });
     page.setDefaultTimeout(12000);
+    await page.route("**/*", route => {
+      const url = new URL(route.request().url());
+      return url.origin === baseURL ? route.continue() : route.abort();
+    });
     return page;
   }
   return { pagina, senha };
